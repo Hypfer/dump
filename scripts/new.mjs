@@ -1,11 +1,11 @@
 import fs from "node:fs";
+import { execFileSync } from "node:child_process";
 
 const TZ = "Europe/Berlin";
 
 const args = process.argv.slice(2);
-const link = args[0] && /^https?:\/\//.test(args[0]) ? args[0] : null;
-const rest = link ? args.slice(1) : args;
-const title = rest.join(" ").trim() || null;
+const link = args[0] && /^https?:\/\//.test(args[0]) ? args[0] : "";
+const title = (link ? args.slice(1).join(" ") : "").replace(/\n/g, " ").trim();
 
 const now = new Date();
 const ts = Math.floor(now.getTime() / 1000);
@@ -25,10 +25,18 @@ let base = `${dir}/${p.year}-${p.month}-${p.day}-${p.hour}${p.minute}`;
 let file = `${base}.md`, n = 2;
 while (fs.existsSync(file)) file = `${base}-${n++}.md`;
 
-let fm = `---\ndate: ${ts}\n`;
-if (link) fm += `link: ${link}\n`;
-if (title) fm += `title: ${title.replace(/\n/g, " ")}\n`;
-fm += `---\n\n`;
+const fields = { date: ts, link, title, via: "", via_link: "" };
+let fm = "---\n";
+for (const [k, v] of Object.entries(fields)) fm += v ? `${k}: ${v}\n` : `${k}:\n`;
+fm += "---\n\n";
 
 fs.writeFileSync(file, fm, "utf8");
-console.log(file);
+
+let staged = false;
+try {
+  execFileSync("git", ["add", "--", file], { stdio: "inherit", windowsHide: true });
+  staged = true;
+} catch {
+  console.warn("git add failed - stage it yourself");
+}
+console.log(file + (staged ? " (staged)" : ""));
