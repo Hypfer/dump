@@ -90,15 +90,40 @@ function afterFirstLine(body) {
   return lines.slice(lines.findIndex((s) => s.trim()) + 1).join("\n").trim();
 }
 
+function clip(s, n) {
+  return s.length > n ? `${s.slice(0, n - 1).replace(/\s+\S*$/, "")}…` : s;
+}
+
 function excerptOf(e, body) {
   let text = plainText(md.render(body));
   if (e.via) text += (text ? " " : "") + (e.viaLink ? `Via ${e.via}` : `Thanks, ${e.via}!`);
   if (!text) text = e.link || site.description;
-  return text.length > 200 ? `${text.slice(0, 199).replace(/\s+\S*$/, "")}…` : text;
+  return clip(text, 200);
 }
+
+// Preview card for the entry referenced by `follows: <date timestamp>`
+function embedHtml(t) {
+  const meta = [t.isoDate, t.bareLink ? null : t.domain].filter(Boolean).join(" · ");
+  return `<a class="embed" href="${t.permalink}">` +
+    `<div class="embed-kicker">follow-up to</div>` +
+    `<div class="embed-title">${esc(clip(t.headline, 160))}</div>` +
+    (t.bareLink ? "" : `<div class="embed-desc">${esc(t.excerpt)}</div>`) +
+    `<div class="embed-meta">${esc(meta)}</div>` +
+    `</a>`;
+}
+
+// Backlink line on the referenced entry, listing what followed up on it
+function followersHtml(e) {
+  const links = e.followers.map((f) => `<a href="${f.permalink}">${esc(clip(f.headline, 120))}</a>`);
+  return `<p class="via followups">↳ ${e.followers.length > 1 ? "follow-ups" : "follow-up"}: ${links.join("<br>")}</p>`;
+}
+
+// feed readers need absolute urls
+const abs = (html) => html.replaceAll('href="/', `href="${site.url}/`);
 
 function feedHtml(e) {
   const bits = [];
+  if (e.embedHtml) bits.push(abs(e.embedHtml));
   if (e.title) {
     bits.push(e.link
       ? `<p><a href="${esc(e.link)}">${esc(e.title)}</a></p>`
@@ -106,13 +131,14 @@ function feedHtml(e) {
   } else if (e.link && !e.bodyHtml) {
     bits.push(`<p><strong><a href="${esc(e.link)}">${esc(e.domain)}</a></strong></p>`);
   }
-  if (e.bodyHtml) bits.push(e.bodyHtml);
+  if (e.bodyHtml) bits.push(abs(e.bodyHtml));
   if (e.bodyFirst) bits.push(`<p><a href="${esc(e.link)}">${esc(e.link)}</a></p>`);
   if (e.via) {
     bits.push(e.viaLink
       ? `<p>Via <a href="${esc(e.viaLink)}">${esc(e.via)}</a></p>`
       : `<p>Thanks, ${esc(e.via)}!</p>`);
   }
+  if (e.followersHtml) bits.push(abs(e.followersHtml));
   return bits.join("\n");
 }
 
@@ -150,10 +176,12 @@ function loadEntries() {
       ts,
       anchor,
       dayKey: `${p.year}/${p.month}/${p.day}`,
+      isoDate: `${p.year}-${p.month}-${p.day}`,
       title: fm.title || null,
       link: fm.link || null,
       via: fm.via || null,
       viaLink: fm.via_link || null,
+      follows: fm.follows || null,
       bodyHtml: md.render(trimmedBody),
     };
     e.domain = e.link ? domainOf(e.link) : null;
@@ -164,9 +192,33 @@ function loadEntries() {
     e.dayUrl = `/a/${e.dayKey}/`;
     e.dayLabel = `${p.weekday} · ${p.year}-${p.month}-${p.day}`;
       e.permalink = `/p/${e.anchor}/`;
-    e.feedHtml = feedHtml(e);
+    // without a title, the first body line is the headline - the excerpt starts after it
     e.excerpt = excerptOf(e, fm.title ? trimmedBody : afterFirstLine(trimmedBody));
     entries.push(e);
+  }
+
+  // resolve `follows:` (a date timestamp) now that every entry is loaded
+  const byTs = new Map(entries.map((e) => [e.ts, e]));
+  for (const e of entries) {
+    if (!e.follows) continue;
+    const target = byTs.get(Number(e.follows));
+    if (!target || target === e) {
+      console.warn(`[blog] ${e.file}: follows unknown entry date "${e.follows}" - ignored`);
+      e.follows = null;
+      continue;
+    }
+    e.follows = target;
+    e.compact = false;
+    e.embedHtml = embedHtml(target);
+    (target.followers ??= []).push(e);
+  }
+
+  for (const e of entries) {
+    if (e.followers) {
+      e.compact = false;
+      e.followersHtml = followersHtml(e);
+    }
+    e.feedHtml = feedHtml(e);
   }
 
   entries.sort((a, b) => b.date - a.date);

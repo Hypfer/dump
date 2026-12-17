@@ -25,7 +25,7 @@ let base = `${dir}/${p.year}-${p.month}-${p.day}-${p.hour}${p.minute}`;
 let file = `${base}.md`, n = 2;
 while (fs.existsSync(file)) file = `${base}-${n++}.md`;
 
-const fields = { date: ts, link, title, via: "", via_link: "" };
+const fields = { date: ts, link, title, via: "", via_link: "", follows: "" };
 let fm = "---\n";
 for (const [k, v] of Object.entries(fields)) fm += v ? `${k}: ${v}\n` : `${k}:\n`;
 fm += "---\n\n";
