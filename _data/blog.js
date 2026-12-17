@@ -123,7 +123,7 @@ const abs = (html) => html.replaceAll('href="/', `href="${site.url}/`);
 
 function feedHtml(e) {
   const bits = [];
-  if (e.embedHtml) bits.push(abs(e.embedHtml));
+  if (e.follows) bits.push(`<p>Follow-up to <a href="${site.url}${e.follows.permalink}">${esc(e.follows.headline)}</a></p>`);
   if (e.title) {
     bits.push(e.link
       ? `<p><a href="${esc(e.link)}">${esc(e.title)}</a></p>`
@@ -138,7 +138,9 @@ function feedHtml(e) {
       ? `<p>Via <a href="${esc(e.viaLink)}">${esc(e.via)}</a></p>`
       : `<p>Thanks, ${esc(e.via)}!</p>`);
   }
-  if (e.followersHtml) bits.push(abs(e.followersHtml));
+  if (e.followers) {
+    bits.push(`<p>${e.followers.length > 1 ? "Follow-ups" : "Follow-up"}: ${e.followers.map((f) => `<a href="${site.url}${f.permalink}">${esc(f.headline)}</a>`).join(", ")}</p>`);
+  }
   return bits.join("\n");
 }
 
