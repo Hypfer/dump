@@ -8,6 +8,7 @@ permalink: "/p/{{ e.anchor }}/"
 {% extends "base.njk" %}
 {% block title %}{{ e.anchor }} - {{ blog.site.title }}{% endblock %}
 {% block og_title %}{{ e.headline }}{% endblock %}
+{% block og_description %}{{ e.excerpt }}{% endblock %}
 {% block og_type %}article{% endblock %}
 {% block content %}
 {% include "entry.njk" %}

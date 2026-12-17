@@ -73,6 +73,30 @@ function esc(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" };
+
+function plainText(html) {
+  return html
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<\/(p|div|blockquote|li|ul|ol|h[1-6]|pre|table|tr|dd|dt)>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&([a-z#0-9]+);/gi, (m, e) => ENTITIES[e] ?? m)
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function afterFirstLine(body) {
+  const lines = body.split(/\r?\n/);
+  return lines.slice(lines.findIndex((s) => s.trim()) + 1).join("\n").trim();
+}
+
+function excerptOf(e, body) {
+  let text = plainText(md.render(body));
+  if (e.via) text += (text ? " " : "") + (e.viaLink ? `Via ${e.via}` : `Thanks, ${e.via}!`);
+  if (!text) text = e.link || site.description;
+  return text.length > 200 ? `${text.slice(0, 199).replace(/\s+\S*$/, "")}…` : text;
+}
+
 function feedHtml(e) {
   const bits = [];
   if (e.title) {
@@ -141,6 +165,7 @@ function loadEntries() {
     e.dayLabel = `${p.weekday} · ${p.year}-${p.month}-${p.day}`;
       e.permalink = `/p/${e.anchor}/`;
     e.feedHtml = feedHtml(e);
+    e.excerpt = excerptOf(e, fm.title ? trimmedBody : afterFirstLine(trimmedBody));
     entries.push(e);
   }
 

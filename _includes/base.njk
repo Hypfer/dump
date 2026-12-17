@@ -8,9 +8,10 @@
 <link rel="stylesheet" href="{{ '/assets/fonts.css' | url }}">
 <link rel="stylesheet" href="{{ '/assets/style.css' | url }}">
 <meta property="og:title" content="{% block og_title %}{{ blog.site.title }}{% endblock %}">
-<meta property="og:description" content="{{ blog.site.description }}">
+<meta property="og:description" content="{% block og_description %}{{ blog.site.description }}{% endblock %}">
 <meta property="og:type" content="{% block og_type %}website{% endblock %}">
 <meta property="og:url" content="{{ blog.site.url }}{{ page.url }}">
+<meta name="twitter:card" content="summary">
 </head>
 <body>
 <main>
