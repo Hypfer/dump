@@ -10,6 +10,9 @@
     {% if e.bodyFirst %}
       <p class="src"><a href="{{ e.link }}" target="_blank" rel="noopener">{{ e.link }}</a></p>
     {% endif %}
+    {% if e.ref %}
+      <p class="src"><a href="{{ e.ref }}" target="_blank" rel="noopener">{{ e.ref }}</a></p>
+    {% endif %}
     {% if e.via %}
       <p class="via">{% if e.viaLink %}Via <a href="{{ e.viaLink }}" target="_blank" rel="noopener">{{ e.via }}</a>{% else %}Thanks, {{ e.via }}!{% endif %}</p>
     {% endif %}

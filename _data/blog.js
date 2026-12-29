@@ -16,6 +16,21 @@ md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   return renderLink(tokens, idx, options, env, self);
 };
 
+let headingShift = 1;
+const demoteHeading = (tokens, idx, options, env, self) => {
+  const t = tokens[idx];
+  t.tag = `h${Math.min(6, Number(t.tag[1]) + headingShift)}`;
+  return self.renderToken(tokens, idx, options);
+};
+md.renderer.rules.heading_open = demoteHeading;
+md.renderer.rules.heading_close = demoteHeading;
+
+function render(body) {
+  const levels = md.parse(body, {}).filter((t) => t.type === "heading_open").map((t) => Number(t.tag[1]));
+  headingShift = 4 - Math.min(6, ...levels);
+  return md.render(body);
+}
+
 const site = {
   url: "https://dump.hypfer.de",
   title: "Hypfer’s dumping grounds",
@@ -95,9 +110,9 @@ function clip(s, n) {
 }
 
 function excerptOf(e, body) {
-  let text = plainText(md.render(body));
+  let text = plainText(render(body));
   if (e.via) text += (text ? " " : "") + (e.viaLink ? `Via ${e.via}` : `Thanks, ${e.via}!`);
-  if (!text) text = e.link || site.description;
+  if (!text) text = e.link || e.ref || site.description;
   return clip(text, 200);
 }
 
@@ -133,6 +148,7 @@ function feedHtml(e) {
   }
   if (e.bodyHtml) bits.push(abs(e.bodyHtml));
   if (e.bodyFirst) bits.push(`<p><a href="${esc(e.link)}">${esc(e.link)}</a></p>`);
+  if (e.ref) bits.push(`<p><a href="${esc(e.ref)}">${esc(e.ref)}</a></p>`);
   if (e.via) {
     bits.push(e.viaLink
       ? `<p>Via <a href="${esc(e.viaLink)}">${esc(e.via)}</a></p>`
@@ -164,7 +180,7 @@ function loadEntries() {
     const ts = Number(fm.date);
     if (!Number.isFinite(ts) || ts <= 0) { console.warn(`[blog] ${f}: bad date "${fm.date}" - skipped`); continue; }
     const date = new Date(ts * 1000);
-    if (!fm.link && !trimmedBody) { console.warn(`[blog] ${f}: neither link nor body - skipped`); continue; }
+    if (!fm.link && !fm.ref && !trimmedBody) { console.warn(`[blog] ${f}: neither link, ref nor body - skipped`); continue; }
 
     let anchor = ts.toString(16);
     const n = (seenAnchors.get(anchor) ?? 0) + 1;
@@ -181,16 +197,17 @@ function loadEntries() {
       isoDate: `${p.year}-${p.month}-${p.day}`,
       title: fm.title || null,
       link: fm.link || null,
+      ref: fm.ref || null,
       via: fm.via || null,
       viaLink: fm.via_link || null,
       follows: fm.follows || null,
-      bodyHtml: md.render(trimmedBody),
+      bodyHtml: render(trimmedBody),
     };
     e.domain = e.link ? domainOf(e.link) : null;
     e.headline = headlineOf(fm.title, e.domain, trimmedBody);
     e.bareLink = Boolean(e.link) && !e.title && !e.bodyHtml;
     e.bodyFirst = Boolean(e.link) && !e.title && Boolean(e.bodyHtml);
-    e.compact = Boolean(e.link) && !e.bodyHtml && !e.via;
+    e.compact = Boolean(e.link) && !e.bodyHtml && !e.via && !e.ref;
     e.dayUrl = `/a/${e.dayKey}/`;
     e.dayLabel = `${p.weekday} · ${p.year}-${p.month}-${p.day}`;
       e.permalink = `/p/${e.anchor}/`;
